@@ -1,0 +1,2432 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>給与明細の正体 ＋ なぜ年末調整で還付金が戻ってくるのか？</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-light: #f8fafc;
+      --bg-warm: #fffbf2;
+      --bg-dark: #0f172a;
+      --surface: #ffffff;
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-soft: #dbeafe;
+      --teal: #0d9488;
+      --teal-soft: #ccfbf1;
+      --orange: #ea580c;
+      --orange-soft: #ffedd5;
+      --amber: #d97706;
+      --amber-soft: #fef3c7;
+      --rose: #e11d48;
+      --rose-soft: #ffe4e6;
+      --indigo: #4f46e5;
+      --indigo-soft: #e0e7ff;
+      --border: #e2e8f0;
+      --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 12px 30px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 20px 50px rgba(15, 23, 42, 0.14);
+      --radius-md: 16px;
+      --radius-lg: 24px;
+      --font-sans: "Plus Jakarta Sans", "Noto Sans JP", "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b1120;
+      font-family: var(--font-sans);
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* Progress bar */
+    .progress-track {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 5px;
+      background: rgba(148, 163, 184, 0.25);
+      z-index: 100;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #3b82f6, #14b8a6, #f97316);
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Deck container */
+    .deck {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      padding: clamp(28px, 4.5vh, 56px) clamp(32px, 5vw, 80px) clamp(64px, 8vh, 88px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: var(--bg-light);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateX(48px) scale(0.985);
+      transition:
+        opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 0.5s;
+    }
+
+    .slide.prev {
+      transform: translateX(-48px) scale(0.985);
+    }
+
+    .slide.active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: translateX(0) scale(1);
+      z-index: 2;
+    }
+
+    /* Theme variants */
+    .slide.theme-hero {
+      background: radial-gradient(circle at 15% 20%, #1e3a8a 0%, #0f172a 52%, #020617 100%);
+      color: #f8fafc;
+    }
+
+    .slide.theme-section {
+      background: radial-gradient(circle at 85% 20%, #0f766e 0%, #0f172a 58%, #020617 100%);
+      color: #f8fafc;
+    }
+
+    .slide.theme-warm {
+      background: linear-gradient(145deg, #fffdf7 0%, #fef3c7 100%);
+    }
+
+    .slide.theme-history {
+      background: linear-gradient(145deg, #faf7f2 0%, #f1ede4 100%);
+    }
+
+    /* Decorative background blobs */
+    .bg-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(70px);
+      opacity: 0.35;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .slide-inner {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(16px, 2.4vh, 28px);
+    }
+
+    /* Slide Header */
+    .slide-header {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: fit-content;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: clamp(12px, 1.3vw, 14px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .eyebrow.teal { background: var(--teal-soft); color: var(--teal); }
+    .eyebrow.orange { background: var(--orange-soft); color: var(--orange); }
+    .eyebrow.amber { background: var(--amber-soft); color: var(--amber); }
+    .eyebrow.indigo { background: var(--indigo-soft); color: var(--indigo); }
+    .eyebrow.glass {
+      background: rgba(255, 255, 255, 0.14);
+      color: #99f6e4;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    h1 {
+      font-size: clamp(32px, 4.4vw, 60px);
+      font-weight: 900;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    h2 {
+      font-size: clamp(24px, 3vw, 40px);
+      font-weight: 900;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+    }
+
+    h3 {
+      font-size: clamp(18px, 1.8vw, 24px);
+      font-weight: 800;
+      line-height: 1.35;
+    }
+
+    .subtitle {
+      font-size: clamp(15px, 1.5vw, 20px);
+      color: var(--text-sub);
+      font-weight: 500;
+      line-height: 1.55;
+    }
+
+    .theme-hero .subtitle,
+    .theme-section .subtitle {
+      color: #cbd5e1;
+    }
+
+    .accent-blue { color: var(--primary); }
+    .accent-teal { color: var(--teal); }
+    .accent-orange { color: var(--orange); }
+    .accent-rose { color: var(--rose); }
+    .accent-amber { color: var(--amber); }
+    .accent-cyan { color: #38bdf8; }
+    .accent-mint { color: #5eead4; }
+
+    /* Stagger reveal animations */
+    .anim {
+      opacity: 0;
+      transform: translateY(22px);
+      transition:
+        opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .anim-left {
+      opacity: 0;
+      transform: translateX(-28px);
+      transition:
+        opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .anim-right {
+      opacity: 0;
+      transform: translateX(28px);
+      transition:
+        opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .anim-pop {
+      opacity: 0;
+      transform: scale(0.9);
+      transition:
+        opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .slide.active .anim,
+    .slide.active .anim-left,
+    .slide.active .anim-right,
+    .slide.active .anim-pop {
+      opacity: 1;
+      transform: none;
+    }
+
+    .d1 { transition-delay: 0.08s; }
+    .d2 { transition-delay: 0.18s; }
+    .d3 { transition-delay: 0.28s; }
+    .d4 { transition-delay: 0.38s; }
+    .d5 { transition-delay: 0.48s; }
+    .d6 { transition-delay: 0.58s; }
+    .d7 { transition-delay: 0.68s; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: clamp(18px, 2.4vw, 28px);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: clamp(16px, 2vw, 26px);
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(14px, 1.8vw, 22px);
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: clamp(12px, 1.5vw, 18px);
+    }
+
+    /* Slide 1: Hero */
+    .hero-layout {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      align-items: center;
+      gap: 40px;
+    }
+
+    .hero-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .hero-tag {
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #e2e8f0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .hero-visual {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .floating-slip {
+      width: 100%;
+      max-width: 340px;
+      background: rgba(255, 255, 255, 0.96);
+      color: var(--text-main);
+      border-radius: 22px;
+      padding: 24px;
+      box-shadow: 0 28px 60px rgba(0, 0, 0, 0.45);
+      animation: floatY 4.5s ease-in-out infinite;
+    }
+
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+      50% { transform: translateY(-10px) rotate(0.5deg); }
+    }
+
+    .mini-slip-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px dashed #e2e8f0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .mini-slip-row.total {
+      border-bottom: none;
+      margin-top: 8px;
+      padding-top: 10px;
+      border-top: 2px solid var(--text-main);
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--primary);
+    }
+
+    .floating-badge {
+      position: absolute;
+      right: -10px;
+      bottom: -14px;
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 16px;
+      font-weight: 900;
+      font-size: 15px;
+      box-shadow: 0 12px 28px rgba(234, 88, 12, 0.45);
+      animation: pulseSoft 2.8s ease-in-out infinite;
+    }
+
+    @keyframes pulseSoft {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    /* Slide 2: Formula & Gauge */
+    .speech-bubble {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      background: #fff;
+      border: 2px solid #cbd5e1;
+      border-radius: 20px;
+      padding: 14px 24px;
+      font-size: clamp(16px, 1.8vw, 22px);
+      font-weight: 800;
+      color: var(--text-main);
+      box-shadow: var(--shadow-sm);
+      width: fit-content;
+    }
+
+    .formula-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: nowrap;
+    }
+
+    .formula-box {
+      flex: 1;
+      text-align: center;
+      padding: clamp(18px, 2.4vh, 28px) 16px;
+      border-radius: 20px;
+      background: #fff;
+      border: 2px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .formula-box.blue { border-color: #93c5fd; background: #eff6ff; }
+    .formula-box.rose { border-color: #fda4af; background: #fff1f2; }
+    .formula-box.teal { border-color: #5eead4; background: #f0fdfa; }
+
+    .formula-box .label {
+      font-size: clamp(18px, 2vw, 26px);
+      font-weight: 900;
+      margin-bottom: 4px;
+    }
+
+    .formula-box .sub {
+      font-size: clamp(12px, 1.2vw, 15px);
+      color: var(--text-sub);
+      font-weight: 700;
+    }
+
+    .formula-op {
+      font-size: clamp(28px, 3vw, 42px);
+      font-weight: 900;
+      color: var(--text-muted);
+      flex: 0 0 auto;
+    }
+
+    .ratio-card {
+      background: #fff;
+      border-radius: 22px;
+      padding: 22px 26px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stacked-bar {
+      width: 100%;
+      height: 44px;
+      border-radius: 14px;
+      background: #e2e8f0;
+      overflow: hidden;
+      display: flex;
+      margin: 12px 0;
+    }
+
+    .bar-seg {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: clamp(13px, 1.3vw, 16px);
+      width: 0%;
+      transition: width 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.35s;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .slide.active .bar-seg[data-w] {
+      width: var(--target-w);
+    }
+
+    .bar-teal { background: linear-gradient(90deg, #0d9488, #14b8a6); }
+    .bar-rose { background: linear-gradient(90deg, #e11d48, #fb7185); }
+    .bar-blue { background: linear-gradient(90deg, #2563eb, #3b82f6); }
+    .bar-orange { background: linear-gradient(90deg, #ea580c, #f97316); }
+    .bar-indigo { background: linear-gradient(90deg, #4f46e5, #6366f1); }
+
+    /* Slide 3: Comparison */
+    .compare-card {
+      border-radius: 24px;
+      padding: clamp(20px, 2.5vw, 30px);
+      background: #fff;
+      border: 2px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .compare-card.tax { border-top: 6px solid var(--primary); }
+    .compare-card.ins { border-top: 6px solid var(--teal); }
+
+    .compare-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .icon-circle {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      flex-shrink: 0;
+    }
+
+    .icon-blue { background: var(--primary-soft); color: var(--primary); }
+    .icon-teal { background: var(--teal-soft); color: var(--teal); }
+    .icon-orange { background: var(--orange-soft); color: var(--orange); }
+    .icon-rose { background: var(--rose-soft); color: var(--rose); }
+    .icon-amber { background: var(--amber-soft); color: var(--amber); }
+    .icon-indigo { background: var(--indigo-soft); color: var(--indigo); }
+
+    .kv-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .kv-item {
+      display: grid;
+      grid-template-columns: 96px 1fr;
+      gap: 10px;
+      align-items: baseline;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: #f8fafc;
+      font-size: clamp(14px, 1.35vw, 17px);
+    }
+
+    .kv-key {
+      font-weight: 800;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .kv-val {
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    /* Slide 4: Tax chips */
+    .chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .chip {
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: #f1f5f9;
+      color: var(--text-sub);
+      font-weight: 700;
+      font-size: clamp(14px, 1.3vw, 17px);
+    }
+
+    .chip.highlight-blue {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
+      transform: scale(1.04);
+    }
+
+    .chip.highlight-teal {
+      background: var(--teal);
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(13, 148, 136, 0.3);
+      transform: scale(1.04);
+    }
+
+    .banner-callout {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 16px 24px;
+      border-radius: 18px;
+      font-size: clamp(16px, 1.7vw, 22px);
+      font-weight: 900;
+      text-align: center;
+    }
+
+    .banner-blue { background: #eff6ff; color: #1e40af; border: 2px solid #93c5fd; }
+    .banner-rose { background: #fff1f2; color: #9f1239; border: 2px solid #fda4af; }
+    .banner-teal { background: #f0fdfa; color: #115e59; border: 2px solid #5eead4; }
+    .banner-amber { background: #fffbeb; color: #92400e; border: 2px solid #fcd34d; }
+
+    /* Slide 5: Timeline for Income vs Resident tax */
+    .year-track {
+      display: grid;
+      grid-template-columns: 160px 1fr 1fr;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .year-head {
+      text-align: center;
+      font-weight: 900;
+      font-size: 16px;
+      padding: 8px;
+      border-radius: 10px;
+      background: #e2e8f0;
+      color: var(--text-main);
+    }
+
+    .year-cell {
+      padding: 16px 18px;
+      border-radius: 16px;
+      font-weight: 800;
+      font-size: clamp(14px, 1.35vw, 17px);
+      text-align: center;
+    }
+
+    .cell-active-blue { background: #dbeafe; color: #1e40af; border: 2px solid #60a5fa; }
+    .cell-zero { background: #f1f5f9; color: #64748b; border: 2px dashed #cbd5e1; }
+    .cell-alert { background: #ffe4e6; color: #be123c; border: 2px solid #fb7185; }
+
+    /* Slide 6: History Timeline */
+    .history-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
+      position: relative;
+      padding-top: 16px;
+    }
+
+    .history-line {
+      position: absolute;
+      top: 38px;
+      left: 5%;
+      right: 5%;
+      height: 4px;
+      background: linear-gradient(90deg, #b45309, #d97706, #0d9488, #2563eb, #4f46e5);
+      border-radius: 99px;
+      z-index: 0;
+    }
+
+    .era-card {
+      position: relative;
+      z-index: 1;
+      background: #fff;
+      border-radius: 20px;
+      padding: 18px 16px;
+      border: 1px solid #e7e2d8;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .era-dot {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #b45309;
+      color: #fff;
+      font-weight: 900;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 4px;
+      box-shadow: 0 0 0 6px #faf7f2;
+    }
+
+    .era-period {
+      font-size: 13px;
+      font-weight: 800;
+      color: #92400e;
+    }
+
+    .era-title {
+      font-size: clamp(16px, 1.5vw, 20px);
+      font-weight: 900;
+      color: var(--text-main);
+    }
+
+    .era-desc {
+      font-size: clamp(13px, 1.15vw, 15px);
+      color: var(--text-sub);
+      line-height: 1.5;
+      font-weight: 600;
+    }
+
+    /* Slide 7 & 8: Trivia Cards */
+    .trivia-card {
+      background: #fff;
+      border-radius: 26px;
+      padding: clamp(22px, 2.8vw, 34px);
+      border: 1px solid #fde68a;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .trivia-visual {
+      width: 100%;
+      height: 120px;
+      border-radius: 18px;
+      background: #fffbeb;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+    }
+
+    .trivia-punchline {
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: #fef3c7;
+      color: #92400e;
+      font-weight: 800;
+      font-size: clamp(15px, 1.45vw, 18px);
+      line-height: 1.45;
+    }
+
+    /* Slide 9: Social Insurance Cards */
+    .ins-card {
+      background: #fff;
+      border-radius: 24px;
+      padding: 24px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .bullet-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bullet-list li {
+      position: relative;
+      padding-left: 22px;
+      font-size: clamp(14px, 1.3vw, 17px);
+      font-weight: 600;
+      color: var(--text-sub);
+      line-height: 1.45;
+    }
+
+    .bullet-list li::before {
+      content: "✓";
+      position: absolute;
+      left: 0;
+      top: 0;
+      color: var(--teal);
+      font-weight: 900;
+    }
+
+    /* Slide 10: Payslip Table */
+    .payslip-box {
+      background: #fff;
+      border-radius: 22px;
+      border: 2px solid #cbd5e1;
+      overflow: hidden;
+      box-shadow: var(--shadow-md);
+    }
+
+    .payslip-top {
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+      font-size: 15px;
+    }
+
+    .payslip-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+    }
+
+    .payslip-col {
+      padding: 18px 24px;
+    }
+
+    .payslip-col:first-child {
+      border-right: 1px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .slip-sec-title {
+      font-size: 13px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--primary);
+      margin-bottom: 10px;
+    }
+
+    .slip-sec-title.rose { color: var(--rose); }
+
+    .slip-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 7px 0;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: clamp(14px, 1.25vw, 16px);
+      font-weight: 700;
+    }
+
+    .slip-row .note {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-left: 8px;
+    }
+
+    .slip-row.sub-total {
+      background: #f8fafc;
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin: 4px 0;
+      color: var(--teal);
+      border-bottom: none;
+    }
+
+    .slip-row.grand {
+      border-bottom: none;
+      border-top: 2px solid #0f172a;
+      margin-top: 8px;
+      padding-top: 10px;
+      font-size: clamp(16px, 1.5vw, 20px);
+      font-weight: 900;
+    }
+
+    .net-pay-banner {
+      background: linear-gradient(135deg, #0d9488, #0f766e);
+      color: #fff;
+      padding: 16px 22px;
+      border-radius: 16px;
+      margin-top: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .net-pay-amount {
+      font-size: clamp(24px, 2.8vw, 36px);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+
+    /* Slide 11: Donut & Breakdown */
+    .chart-layout {
+      display: grid;
+      grid-template-columns: 0.9fr 1.1fr;
+      gap: 32px;
+      align-items: center;
+    }
+
+    .donut-wrap {
+      position: relative;
+      width: clamp(220px, 24vw, 300px);
+      height: clamp(220px, 24vw, 300px);
+      margin: 0 auto;
+    }
+
+    .donut-svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .donut-ring {
+      fill: none;
+      stroke-width: 28;
+      stroke-linecap: butt;
+      transition: stroke-dasharray 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.3s;
+    }
+
+    .donut-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-radius: 16px;
+      background: #fff;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .legend-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: clamp(15px, 1.4vw, 18px);
+    }
+
+    .swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 5px;
+      flex-shrink: 0;
+    }
+
+    /* Slide 13: Flow */
+    .flow-grid {
+      display: grid;
+      grid-template-columns: 1fr 40px 1fr 40px 1fr;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .flow-step {
+      background: #fff;
+      border-radius: 24px;
+      padding: 26px 22px;
+      border: 2px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      height: 100%;
+      justify-content: center;
+    }
+
+    .flow-step.result {
+      border-color: #14b8a6;
+      background: linear-gradient(180deg, #f0fdfa 0%, #ffffff 100%);
+    }
+
+    .flow-arrow {
+      text-align: center;
+      font-size: 32px;
+      font-weight: 900;
+      color: var(--primary);
+    }
+
+    /* Slide 14: Numbered Reason Cards */
+    .reason-card {
+      background: #fff;
+      border-radius: 24px;
+      padding: 26px 24px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .num-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 900;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Slide 15: Refund Bar Chart */
+    .refund-stage {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 28px;
+      align-items: center;
+    }
+
+    .bar-chart-card {
+      background: #fff;
+      border-radius: 24px;
+      padding: 28px 32px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-around;
+      height: 300px;
+      position: relative;
+    }
+
+    .vbar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      height: 100%;
+      justify-content: flex-end;
+      width: 120px;
+    }
+
+    .vbar-track {
+      width: 78px;
+      height: 200px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      position: relative;
+    }
+
+    .vbar-fill {
+      width: 100%;
+      border-radius: 14px 14px 6px 6px;
+      height: 0%;
+      transition: height 1s cubic-bezier(0.22, 1, 0.36, 1) 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 900;
+      font-size: 15px;
+    }
+
+    .slide.active .vbar-fill[data-h] {
+      height: var(--target-h);
+    }
+
+    .vbar-refund-piece {
+      width: 100%;
+      border-radius: 14px 14px 4px 4px;
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      height: 0%;
+      transition: height 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 0.9s, transform 0.6s ease 1.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 900;
+      font-size: 14px;
+      margin-bottom: 4px;
+      box-shadow: 0 8px 20px rgba(234, 88, 12, 0.35);
+    }
+
+    .slide.active .vbar-refund-piece {
+      height: 23%;
+      transform: translateY(-6px);
+    }
+
+    /* Slide 16: VS Layout */
+    .vs-wrap {
+      display: grid;
+      grid-template-columns: 1fr 72px 1fr;
+      align-items: stretch;
+      gap: 14px;
+    }
+
+    .vs-badge {
+      align-self: center;
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: var(--text-main);
+      color: #fff;
+      font-weight: 900;
+      font-size: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto;
+      box-shadow: var(--shadow-md);
+    }
+
+    /* Slide 18: Action Grid */
+    .action-card {
+      background: #fff;
+      border-radius: 22px;
+      padding: 22px 24px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+
+    .action-num {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #2563eb, #0d9488);
+      color: #fff;
+      font-weight: 900;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Slide 19: Closing Checklist */
+    .goal-item {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 18px 24px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: clamp(16px, 1.6vw, 22px);
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .goal-check {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #14b8a6;
+      color: #042f2e;
+      font-weight: 900;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Controls Bar */
+    .controls {
+      position: fixed;
+      right: 24px;
+      bottom: 18px;
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(10px);
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #f8fafc;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .ctrl-btn {
+      background: transparent;
+      border: none;
+      color: #f8fafc;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 700;
+      transition: background 0.2s, transform 0.15s;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.92);
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .slide-counter {
+      font-size: 13px;
+      font-weight: 800;
+      min-width: 56px;
+      text-align: center;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 999px;
+    }
+
+    .slide-counter:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    /* Side quick-nav zones */
+    .side-nav {
+      position: fixed;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 80;
+      width: 48px;
+      height: 88px;
+      border: none;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.16);
+      color: #fff;
+      font-size: 24px;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.25s, background 0.25s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .side-nav:hover {
+      opacity: 1;
+      background: rgba(15, 23, 42, 0.55);
+    }
+
+    .side-nav.prev-zone { left: 14px; }
+    .side-nav.next-zone { right: 14px; }
+
+    /* Overview Modal */
+    .overview-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(2, 6, 23, 0.88);
+      backdrop-filter: blur(12px);
+      display: none;
+      flex-direction: column;
+      padding: 32px 48px;
+      overflow-y: auto;
+    }
+
+    .overview-modal.open {
+      display: flex;
+    }
+
+    .overview-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #fff;
+      margin-bottom: 24px;
+    }
+
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    .ov-card {
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 16px;
+      padding: 16px;
+      color: #f8fafc;
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+
+    .ov-card:hover {
+      transform: translateY(-3px);
+      border-color: #38bdf8;
+    }
+
+    .ov-card.current {
+      border-color: #14b8a6;
+      background: #0f2933;
+    }
+
+    .ov-num {
+      font-size: 12px;
+      font-weight: 800;
+      color: #38bdf8;
+      margin-bottom: 6px;
+    }
+
+    .ov-title {
+      font-size: 15px;
+      font-weight: 800;
+      line-height: 1.4;
+    }
+
+    .key-hint {
+      position: fixed;
+      left: 24px;
+      bottom: 24px;
+      z-index: 80;
+      font-size: 12px;
+      font-weight: 700;
+      color: rgba(100, 116, 139, 0.65);
+      pointer-events: none;
+    }
+
+    .theme-hero ~ .key-hint { color: rgba(255, 255, 255, 0.45); }
+
+    @media (max-width: 960px) {
+      .hero-layout, .grid-2, .grid-3, .chart-layout, .refund-stage, .payslip-grid, .vs-wrap {
+        grid-template-columns: 1fr;
+      }
+      .history-grid { grid-template-columns: repeat(2, 1fr); }
+      .history-line { display: none; }
+      .flow-grid { grid-template-columns: 1fr; }
+      .flow-arrow { transform: rotate(90deg); }
+      .payslip-col:first-child { border-right: none; border-bottom: 1px solid #e2e8f0; }
+      .key-hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-track">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+
+  <main class="deck" id="deck">
+
+    <!-- SLIDE 1: TITLE -->
+    <section class="slide theme-hero active" data-title="表紙：給与明細の正体＋年末調整">
+      <div class="bg-orb" style="width:420px;height:420px;background:#3b82f6;top:-120px;right:-80px;"></div>
+      <div class="bg-orb" style="width:360px;height:360px;background:#14b8a6;bottom:-120px;left:-80px;"></div>
+      <div class="slide-inner">
+        <div class="hero-layout">
+          <div style="display:flex;flex-direction:column;gap:20px;">
+            <span class="eyebrow glass anim d1">新社会人・若手社員向け お金の基本</span>
+            <h1 class="anim d2">
+              給与明細の正体<br />
+              <span class="accent-mint">＋なぜ年末調整で</span><br />
+              <span class="accent-cyan">還付金が戻ってくるのか？</span>
+            </h1>
+            <p class="subtitle anim d3">
+              税金の歴史・世界の珍税雑学・日本の年末調整がユニークな理由まで
+            </p>
+            <div class="hero-tags anim d4">
+              <span class="hero-tag">💰 額面と手取りの秘密</span>
+              <span class="hero-tag">🌍 世界の珍税＆歴史</span>
+              <span class="hero-tag">🔄 年末調整のカラクリ</span>
+            </div>
+          </div>
+
+          <div class="hero-visual anim-pop d3">
+            <div class="floating-slip">
+              <div style="font-size:12px;font-weight:800;color:#64748b;margin-bottom:10px;letter-spacing:0.06em;">SALARY SLIP</div>
+              <div class="mini-slip-row">
+                <span>総支給額（額面）</span>
+                <span>250,000円</span>
+              </div>
+              <div class="mini-slip-row" style="color:#e11d48;">
+                <span>社会保険料</span>
+                <span>-38,144円</span>
+              </div>
+              <div class="mini-slip-row" style="color:#e11d48;">
+                <span>所得税（仮払い）</span>
+                <span>-4,770円</span>
+              </div>
+              <div class="mini-slip-row total">
+                <span>手取り</span>
+                <span>207,086円</span>
+              </div>
+            </div>
+            <div class="floating-badge">12月に還付金が戻る!?</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: GAP BETWEEN GROSS AND NET -->
+    <section class="slide" data-title="額面と手取りのギャップ">
+      <div class="slide-inner">
+        <div class="slide-header">
+          <span class="eyebrow anim d1">PART 1：給与明細の正体</span>
+          <h2 class="anim d2">「額面」と「手取り」のギャップはどこから来る？</h2>
+        </div>
+
+        <div class="speech-bubble anim d3">
+          <span style="font-size:28px;">🤔</span>
+          <span>「求人票の月給より、口座に振り込まれるお金が少なくない！？」</span>
+        </div>
+
+        <div class="formula-row anim d4">
+          <div class="formula-box blue">
+            <div class="label accent-blue">額面</div>
+            <div class="sub">総支給額</div>
+          </div>
+          <div class="formula-op">−</div>
+          <div class="formula-box rose">
+            <div class="label accent-rose">天引き</div>
+            <div class="sub">控除（税金＋社会保険料）</div>
+          </div>
+          <div class="formula-op">＝</div>
+          <div class="formula-box teal">
+            <div class="label accent-teal">手取り</div>
+            <div class="sub">差引支給額</div>
+          </div>
+        </div>
+
+        <div class="ratio-card anim d5">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;">
+            <span style="font-weight:900;font-size:clamp(16px,1.5vw,20px);">一般的に、手取りは額面の <span class="accent-teal">約75%〜85%</span></span>
+            <span style="font-weight:800;color:var(--rose);font-size:15px;">消えた約2割の正体は2グループだけ！</span>
+          </div>
+          <div class="stacked-bar">
+            <div class="bar-seg bar-teal" data-w="80%" style="--target-w:80%;">手取り 約75〜85%</div>
+            <div class="bar-seg bar-rose" data-w="20%" style="--target-w:20%;">天引き 約15〜25%</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: TAX VS SOCIAL INSURANCE -->
+    <section class="slide" data-title="税金と社会保険料の違い">
+      <div class="slide-inner">
+        <div class="slide-header">
+          <span class="eyebrow anim d1">PART 1：給与明細の正体</span>
+          <h2 class="anim d2">天引きされる2大グループ：「税金」と「社会保険料」</h2>
+        </div>
+
+        <div class="grid-2">
+          <div class="compare-card tax anim-left d3">
+            <div class="compare-head">
+              <div class="icon-circle icon-blue">🏛️</div>
+              <div>
+                <h3 class="accent-blue">税金（国税・住民税）</h3>
+                <div style="font-size:13px;font-weight:700;color:var(--text-muted);">社会全体の運営費</div>
+              </div>
+            </div>
+            <div class="kv-list">
+              <div class="kv-item">
+                <span class="kv-key">目的</span>
+                <span class="kv-val">国や自治体の運営費（道路・警察・教育など）</span>
+              </div>
+              <div class="kv-item">
+                <span class="kv-key">リターン</span>
+                <span class="kv-val">間接的（社会インフラとして返ってくる）</span>
+              </div>
+              <div class="kv-item">
+                <span class="kv-key">負担割合</span>
+                <span class="kv-val">天引き額の <strong>約 1/3 前後</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="compare-card ins anim-right d4">
+            <div class="compare-head">
+              <div class="icon-circle icon-teal">🛡️</div>
+              <div>
+                <h3 class="accent-teal">社会保険料</h3>
+                <div style="font-size:13px;font-weight:700;color:var(--text-muted);">自分のためのセーフティネット</div>
+              </div>
+            </div>
+            <div class="kv-list">
+              <div class="kv-item">
+                <span class="kv-key">目的</span>
+                <span class="kv-val">自分の「万が一」への保険</span>
+              </div>
+              <div class="kv-item">
+                <span class="kv-key">リターン</span>
+                <span class="kv-val"><span class="accent-teal">直接的</span>（医療費割引、年金、失業手当など）</span>
+              </div>
+              <div class="kv-item" style="background:#f0fdfa;border:1px solid #99f6e4;">
+                <span class="kv-key" style="color:var(--teal);">負担割合</span>
+                <span class="kv-val"><span class="accent-teal">約 2/3 以上</span>（※実はこっちが重い！）</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ratio-card anim d5" style="padding:16px 24px;">
+          <div style="font-size:14px;font-weight:800;color:var(--text-sub);margin-bottom:6px;">天引き額の内訳イメージ</div>
+          <div class="stacked-bar" style="height:36px;margin:0;">
+            <div class="bar-seg bar-blue" data-w="32%" style="--target-w:32%;">税金 約1/3</div>
+            <div class="bar-seg bar-teal" data-w="68%" style="--target-w:68%;">社会保険料 約2/3以上（＋会社も半分以上負担）</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: TYPES OF TAX -->
+    <section class="slide" data-title="税金の種類（国税と地方税）">
+      <div class="slide-inner">
+        <div class="slide-header">
+          <span class="eyebrow anim d1">PART 1：税金の基本</span>
+          <h2 class="anim d2">税金は納める先で「国税」と「地方税」に分かれる</h2>
+        </div>
+
+        <div class="grid-2">
+          <div class="card anim-left d3">
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+              <div class="icon-circle icon-blue">🇯🇵</div>
+              <div>
+                <h3>国税</h3>
+                <div style="font-size:13px;font-weight:700;color:var(--text-muted);">国に納める税金</div>
+              </div>
+            </div>
+            <div class="chip-wrap">
+              <span class="chip highlight-blue">★ 所得税</span>
+              <span class="chip">消費税</span>
+              <span class="chip">相続税</span>
+              <span class="chip">酒税</span>
+              <span class="chip">など</span>
+            </div>
+          </div>
+
+          <div class="card anim-right d4">
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+              <div class="icon-circle icon-teal">🏙️</div>
+              <div>
+                <h3>地方税</h3>
+                <div style="font-size:13px;font-weight:700;color:var(--text-muted);">都道府県・市区町村に納める税金</div>
+              </div>
+            </div>
+            <div class="chip-wrap">
+              <span class="chip highlight-teal">★ 住民税</span>
+              <span class="chip">自動車税</span>
+              <span class="chip">固定資産税</span>
+              <span class="chip">など</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="banner-callout banner-blue anim-pop d5">
+          <span>💡</span>
+          <span>給与明細から天引きされる税金は <span style="text-decoration:underline;text-underline-offset:4px;">「所得税」と「住民税」の2つだけ！</span></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: INCOME TAX VS RESIDENT TAX + YEAR 2 TRAP -->
+    <section class="slide" data-title="所得税・住民税と2年目の落とし穴">
+      <div class="slide-inner">
+        <div class="slide-header">
+          <span class="eyebrow anim d1">PART 1：税金の基本</span>
+          <h2 class="anim d2">所得税と住民税のタイミングの違い</h2>
+        </div>
+
+        <div class="card anim d3" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="year-track">
+            <div></div>
+            <div class="year-head">社会人 1年目</div>
+            <div class="year-head">社会人 2年目（6月〜）</div>
+          </div>
+
+          <div class="year-track">
+            <div style="font-weight:900;color:var(--primary);font-size:18px;">
+              所得税<br /><span style="font-size:12px;color:var(--text-muted);">国税・今年の稼ぎ</span>
+            </div>
+            <div class="year-cell cell-active-blue">今年の稼ぎに対し 毎月天引き</div>
+            <div class="year-cell cell-active-blue">今年の稼ぎに対し 毎月天引き</div>
+          </div>
+
+          <div class="year-track">
+            <div style="font-weight:900;color:var(--teal);font-size:18px;">
+              住民税<br /><span style="font-size:12px;color:var(--text-muted);">地方税・前年の稼ぎ</span>
+            </div>
+            <div class="year-cell cell-zero">原則 0円<br /><span style="font-size:12px;font-weight:600;">（※学生時代の収入が多ければ課税あり）</span></div>
+            <div class="year-cell cell-alert">⚡ 翌年6月から天引きスタート！<br /><span style="font-size:12px;font-weight:700;">（1年目の稼ぎ分を翌々年5月まで）</span></div>
+          </div>
+        </div>
+
+        <div class="banner-callout banner-rose anim-pop d5">
+          <span>⚠️</span>
+          <span>新社会人1年目の落とし穴：<strong>2年目の6月</strong>から急に手取りが減ったように感じる！</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: HISTORY OF JAPANESE TAX -->
+    <section class="slide theme-history" data-title="【歴史コラム】日本の税金の歴史">
+      <div class="slide-inner">
+        <div class="slide-header">
+          <span class="eyebrow amber anim d1">歴史コラム</span>
+          <h2 class="anim d2">日本の税金はどうやって今の形になった？</h2>
+        </div>
+
+        <div class="history-grid">
+          <div class="history-line"></div>
+
+          <div class="era-card anim d2">
+            <div class="era-dot" style="background:#b45309;">1</div>
+            <div class="era-period">古代（飛鳥・奈良）</div>
+            <div class="era-title">租・庸・調</div>
+            <div class="era-desc">お米・労働・特産品で納める<strong>「モノ（物納）と労働」</strong>の時代</div>
+          </div>
+
+          <div class="era-card anim d3">
+            <div class="era-dot" style="background:#d97706;">2</div>
+            <div class="era-period">江戸時代</div>
+            <div class="era-title">年貢（ねんぐ）</div>
+            <div class="era-desc">収穫したお米の<strong>4〜5割</strong>を納める（四公六民・五公五民）</div>
+          </div>
+
+          <div class="era-card anim d4">
+            <div class="era-dot" style="background:#0d9488;">3</div>
+            <div class="era-period">明治時代</div>
+            <div class="era-title">地租改正＆所得税</div>
+            <div class="era-desc">1873年モノから<strong>お金</strong>へ。1887年に世界有数の早さで<strong>所得税</strong>誕生</div>
+          </div>
+
+          <div class="era-card anim d5">
+            <div class="era-dot" style="background:#2563eb;">4</div>
+            <div class="era-period">戦後（1949〜50）</div>
+            <div class="era-title">シャウプ勧告</div>
+            <div class="era-desc">今の税制（所得税中心・住民税・青色申告など）の<strong>土台が完成</strong></div>
+          </div>
+
+          <div class="era-card anim d6">
+            <div class="era-dot" style="background:#4f46e5;">5</div>
+            <div class="era-period">平成〜令和</div>
+            <div class="era-title">消費税の時代</div>
+            <div class="era-desc">1989年に<strong>3%</strong>でスタート<br />→ 5% → 8% → <strong>10%</strong>へ</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: WORLD TRIVIA 1 -->
+    <section class="slide theme-warm" data-title="【雑学】世界の珍税① 窓税・ひげ税">
+      <div class="slide-inner">
+        <div class="slide-header">
+          <span class="eyebrow orange anim d1">雑学コラム ①</span>
+          <h2 class="anim d2">税金は「取りやすい・目立つところ」から取る！</h2>
+        </div>
+
+        <div class="grid-2">
+          <div class="trivia-card anim-left d3">
+            <div class="trivia-visual">
+              <svg width="110" height="90" viewBox="0 0 110 90" fill="none">
+                <rect x="10" y="10" width="90" height="70" rx="6" fill="#9a3412" stroke="#7c2d12" stroke-width="4"/>
+                <line x1="10" y1="33" x2="100" y2="33" stroke="#fed7aa" stroke-width="3"/>
+                <line x1="10" y1="56" x2="100" y2="56" stroke="#fed7aa" stroke-width="3"/>
+                <line x1="40" y1="10" x2="40" y2="33" stroke="#fed7aa" stroke-width="3"/>
+                <line x1="70" y1="10" x2="70" y2="33" stroke="#fed7aa" stroke-width="3"/>
+                <line x1="55" y1="33" x2="55" y2="56" stroke="#fed7aa" stroke-width="3"/>
+                <line x1="40" y1="56" x2="40" y2="80" stroke="#fed7aa" stroke-width="3"/>
+                <line x1="70" y1="56" x2="70" y2="80" stroke="#fed7aa" stroke-width="3"/>
+              </svg>
+              <div style="font-size:15px;font-weight:900;color:#9a3412;">窓をレンガで<br />塞いじゃえ！</div>
+            </div>
+            <div>
+              <div style="font-size:13px;font-weight:800;color:var(--orange);">🇬🇧 17〜19世紀 イギリス</div>
+              <h3>「窓税（まどぜい）」</h3>
+            </div>
+            <p class="subtitle" style="font-size:16px;">家の<strong>「窓の数」</strong>に応じて課税</p>
+            <div class="trivia-punchline">
+              → 節税のため、窓をレンガで塞ぐ家が続出！
+            </div>
+          </div>
+
+          <div class="trivia-card anim-right d4">
+            <div class="trivia-visual">
+              <svg width="90" height="90" viewBox="0 0 90 90" fill="none">
+                <circle cx="45" cy="45" r="38" fill="#f59e0b" stroke="#b45309" stroke-width="5"/>
+                <circle cx="45" cy="45" r="30" fill="none" stroke="#fef3c7" stroke-width="2" stroke-dasharray="4 4"/>
+                <path d="M28 48 C32 64, 58 64, 62 48 C56 54, 49 52, 45 55 C41 52, 34 54, 28 48 Z" fill="#78350f"/>
+                <text x="45" y="38" text-anchor="middle" fill="#78350f" font-size="11" font-weight="900">TAX PAID</text>
+              </svg>
+              <div style="font-size:15px;font-weight:900;color:#92400e;">ひげ税<br />納入済みメダル</div>
+            </div>
+            <div>
+              <div style="font-size:13px;font-weight:800;color:var(--orange);">🇷🇺 17世紀末 ロシア（ピョートル大帝）</div>
+              <h3>「ひげ税」</h3>
+            </div>
+            <p class="subtitle" style="font-size:16px;">西洋化を進めるため<strong>「ひげを生やすなら課税」</strong></p>
+            <div class="trivia-punchline">
+              → 納税すると「ひげ税納入済みメダル」がもらえた！
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: WORLD TRIVIA 2 -->
+    <section class="slide theme-warm" data-title="【雑学】世界の珍税② 尿税・トランプ類税">
+      <div class="slide-inner">
+        <div class="slide-header">
+          <span class="eyebrow orange anim d1">雑学コラム ②</span>
+          <h2 class="anim d2">古代ローマ＆昔の日本の面白い税金</h2>
+        </div>
+
+        <div class="grid-2">
+          <div class="trivia-card anim-left d3">
+            <div class="trivia-visual">
+              <div style="font-size:54px;">🪙</div>
+              <div style="font-size:17px;font-weight:900;color:#92400e;">「金は臭わない」</div>
+            </div>
+            <div>
+              <div style="font-size:13px;font-weight:800;color:var(--orange);">🏛️ 古代ローマ</div>
+              <h3>「尿（おしっこ）税」</h3>
+            </div>
+            <p class="subtitle" style="font-size:16px;">当時、洗濯の漂白剤として貴重だった尿に課税</p>
+            <div class="trivia-punchline">
+              → 批判した息子へ皇帝の名言：「金は臭わない」
+            </div>
+          </div>
+
+          <div class="trivia-card anim-right d4">
+            <div class="trivia-visual">
+              <div style="font-size:48px;">🃏🀄📺</div>
+            </div>
+            <div>
+              <div style="font-size:13px;font-weight:800;color:var(--orange);">🇯🇵 1989年までの日本</div>
+              <h3>「トランプ類税」＆「物品税」</h3>
+            </div>
+            <p class="subtitle" style="font-size:16px;">消費税導入前、<strong>トランプ・花札・麻雀牌</strong>や<strong>テレビ・カメラ・宝石</strong>に個別課税</p>
+            <div class="trivia-punchline">
+              → 時代によって「何に課税するか」は大きく変わる！
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 9: SOCIAL INSURANCE DETAILS -->
+    <section class="slide" data-title="社会保険料の3つの柱">
+      <div class="slide-inner">
+        <div class="slide-header">
+          <span class="eyebrow teal anim d1">PART 1：社会保険料</span>
+          <h2 class="anim d2">天引きの2/3を占める「3つの社会保険料」</h2>
+        </div>
+
+        <div class="grid-3">
+          <div class="ins-card anim d3">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="icon-circle icon-teal">🏥</div>
+              <h3>1. 健康保険料</h3>
+            </div>
+            <ul class="bullet-list">
+              <li>医療費が原則 <strong>3割負担</strong></li>
+              <li>高額になっても上限でストップ<br />（高額療養費制度）</li>
+              <li>休職時の <strong>傷病手当金</strong> が出る</li>
+            </ul>
+          </div>
+
+          <div class="ins-card anim d4">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="icon-circle icon-blue">🏦</div>
+              <h3>2. 厚生年金保険料</h3>
+            </div>
+            <ul class="bullet-list">
+              <li>老後の年金<br />（国民年金＋厚生年金の2階建て）</li>
+              <li>若くても安心の保障<br /><strong>「障害年金」「遺族年金」</strong></li>
+            </ul>
+          </div>
+
+          <div class="ins-card anim d5">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="icon-circle icon-indigo">💼</div>
+              <h3>3. 雇用保険料</h3>
+            </div>
+            <ul class="bullet-list">
+              <li>失業したときの <strong>失業給付</strong></li>
+              <li>将来の <strong>育児休業給付金</strong> などの財源</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="banner-callout banner-teal anim-pop d6" style="font-size:clamp(14px,1.4vw,18px);">
+          <span>💡 豆知識：</span>
+          <span><strong>労災保険</strong>は会社が100%負担するため、給与明細の控除欄には載らない！（※40歳からは介護保険料が追加）</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: SAMPLE PAYSLIP -->
+    <section class="slide" data-title="サンプル給与明細の確認">
+      <div class="slide-inner">
+        <div class="slide-header">
+          <span class="eyebrow anim d1">PART 1：給与明細のリアル</span>
+          <h2 class="anim d2">サンプル給与明細を見てみよう！</h2>
+          <p class="subtitle anim d2" style="font-size:14px;">
+            モデル：新社会人1年目・月給25万円・残業なし・住民税0円（※2026年度・東京都協会けんぽ・扶養0人・標準報酬月額26万円での試算）
+          </p>
+        </div>
+
+        <div class="payslip-box anim d3">
+          <div class="payslip-top">
+            <span>📄 給与明細書（サンプル）</span>
+            <span>支給対象：新社会人1年目モデル</span>
+          </div>
+          <div class="payslip-grid">
+            <div class="payslip-col">
+              <div>
+                <div class="slip-sec-title">支給（もらえるお金）</div>
+                <div class="slip-row">
+                  <span>基本給 <span class="note">毎月の固定給</span></span>
+                  <span>250,000円</span>
+                </div>
+                <div class="slip-row grand">
+                  <span>総支給額（額面）</span>
+                  <span class="accent-blue">250,000円</span>
+                </div>
+              </div>
+
+              <div class="net-pay-banner anim-pop d5">
+                <div>
+                  <div style="font-size:13px;font-weight:700;opacity:0.9;">差引支給額（手取り）</div>
+                  <div style="font-size:12px;opacity:0.8;">実際に口座へ振り込まれる金額</div>
+                </div>
+                <div class="net-pay-amount">約 <span class="count-up" data-target="207086">207,086</span>円</div>
+              </div>
+            </div>
+
+            <div class="payslip-col">
+              <div class="slip-sec-title rose">控除（天引きされるお金）</div>
+              <div class="slip-row">
+                <span>健康保険料 <span class="note">4.925%＋子ども・子育て支援金0.115%</span></span>
+                <span>約 13,104円</span>
+              </div>
+              <div class="slip-row">
+                <span>厚生年金保険料 <span class="note">9.15%</span></span>
+                <span>約 23,790円</span>
+              </div>
+              <div class="slip-row">
+                <span>雇用保険料 <span class="note">0.5%（一般の事業）</span></span>
+                <span>約 1,250円</span>
+              </div>
+              <div class="slip-row sub-total">
+                <span>社会保険料 小計（約15.3%）</span>
+                <span>約 38,144円</span>
+              </div>
+              <div class="slip-row">
+                <span>所得税 <span class="note accent-orange" style="color:var(--orange);font-weight:800;">仮払いの国税</span></span>
+                <span>約 4,770円</span>
+              </div>
+              <div class="slip-row">
+                <span>住民税 <span class="note">1年目は原則0円（2年目6月〜約1万円前後）</span></span>
+                <span>0円</span>
+              </div>
+              <div class="slip-row grand">
+                <span>控除合計</span>
+                <span class="accent-rose">約 42,914円</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 11: PAYSLIP VISUAL BREAKDOWN -->
+    <section class="slide" data-title="月給25万円の内訳グラフ">
+      <div class="slide-inner">
+        <div class="slide-header">
+          <span class="eyebrow teal anim d1">PART 1：給与明細のリアル</span>
+          <h2 class="anim d2">額面25万円はどこへ消える？</h2>
+        </div>
+
+        <div class="chart-layout">
+          <div class="donut-wrap anim-pop d3">
+            <svg class="donut-svg" viewBox="0 0 220 220">
+              <circle cx="110" cy="110" r="82" fill="none" stroke="#e2e8f0" stroke-width="28"/>
+              <!-- Circumference = 2 * pi * 82 ≈ 515.2 -->
+              <!-- 手取り 82.8% -> 426.6 -->
+              <circle class="donut-ring" cx="110" cy="110" r="82" stroke="#0d9488"
+                stroke-dasharray="0 516" data-dash="426.6 516" stroke-dashoffset="0"/>
+              <!-- 社会保険料 15.3% -> 78.8 -->
+              <circle class="donut-ring" cx="110" cy="110" r="82" stroke="#2563eb"
+                stroke-dasharray="0 516" data-dash="78.8 516" stroke-dashoffset="-426.6"/>
+              <!-- 所得税 1.9% -> 9.8 -->
+              <circle class="donut-ring" cx="110" cy="110" r="82" stroke="#f97316"
+                stroke-dasharray="0 516" data-dash="9.8 516" stroke-dashoffset="-505.4"/>
+            </svg>
+            <div class="donut-center">
+              <div style="font-size:13px;font-weight:800;color:var(--text-muted);">手取り比率</div>
+              <div style="font-size:40px;font-weight:900;color:var(--teal);line-height:1.1;">82.8%</div>
+              <div style="font-size:13px;font-weight:700;color:var(--text-sub);">約 20.7万円</div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="legend-item anim-right d3">
+              <div class="legend-left"><span class="swatch" style="background:#0d9488;"></span>手取り（差引支給額）</div>
+              <div style="font-weight:900;font-size:18px;color:var(--teal);">207,086円 <span style="font-size:13px;color:var(--text-muted);">(82.8%)</span></div>
+            </div>
+            <div class="legend-item anim-right d4">
+              <div class="legend-left"><span class="swatch" style="background:#2563eb;"></span>社会保険料（3種計）</div>
+              <div style="font-weight:900;font-size:18px;color:var(--primary);">38,144円 <span style="font-size:13px;color:var(--text-muted);">(15.3%)</span></div>
+            </div>
+            <div class="legend-item anim-right d5">
+              <div class="legend-left"><span class="swatch" style="background:#f97316;"></span>所得税（仮払い）</div>
+              <div style="font-weight:900;font-size:18px;color:var(--orange);">4,770円 <span style="font-size:13px;color:var(--text-muted);">(1.9%)</span></div>
+            </div>
+            <div class="banner-callout banner-amber anim d6" style="font-size:15px;padding:14px 18px;justify-content:flex-start;">
+              <span>📋</span>
+              <span><strong>「勤怠」欄</strong>（出勤日数・残業時間・有給残日数）も毎月必ずチェック！</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 12: SECTION 2 DIVIDER -->
+    <section class="slide theme-section" data-title="後半：年末調整のカラクリ">
+      <div class="bg-orb" style="width:420px;height:420px;background:#14b8a6;top:-100px;left:-100px;"></div>
+      <div class="bg-orb" style="width:360px;height:360px;background:#f97316;bottom:-120px;right:-60px;"></div>
+      <div class="slide-inner" style="text-align:center;align-items:center;">
+        <span class="eyebrow glass anim d1">PART 2：後半テーマ</span>
+        <h1 class="anim d2" style="max-width:960px;">
+          なぜ<span class="accent-mint">「年末調整」</span>で<br />
+          <span class="accent-cyan">還付金</span>が戻ってくるのか？
+        </h1>
+        <p class="subtitle anim d3" style="font-size:22px;">
+          毎月の所得税の仕組みと、日本ならではのユニークな裏事情
+        </p>
+      </div>
+    </section>
+
+    <!-- SLIDE 13: WHAT IS YEAR-END ADJUSTMENT -->
+    <section class="slide" data-title="年末調整ってなに？">
+      <div class="slide-inner">
+        <div class="slide-header">
+          <span class="eyebrow teal anim d1">PART 2：年末調整の基本</span>
+          <h2 class="anim d2">年末調整 ＝ 11〜12月に行う「所得税の年末大精算」</h2>
+        </div>
+
+        <div class="flow-grid">
+          <div class="flow-step anim d3">
+            <div class="icon-circle icon-blue" style="width:64px;height:64px;font-size:32px;">📝</div>
+            <h3>1. 情報を確定</h3>
+            <p class="subtitle" style="font-size:15px;">
+              <strong>「1年間の正確な年収」</strong>と<br /><strong>「個人の事情（控除）」</strong>を確定
+            </p>
+          </div>
+
+          <div class="flow-arrow anim d4">→</div>
+
+          <div class="flow-step anim d4">
+            <div class="icon-circle icon-indigo" style="width:64px;height:64px;font-size:32px;">🧮</div>
+            <h3>2. 正しく計算し直す</h3>
+            <p class="subtitle" style="font-size:15px;">
+              本来払うべきだった<br /><strong>「正しい年間所得税」</strong>を算出
+            </p>
+          </div>
+
+          <div class="flow-arrow anim d5">→</div>
+
+          <div class="flow-step result anim-pop d5">
+            <div class="icon-circle icon-teal" style="width:64px;height:64px;font-size:32px;">💴</div>
+            <h3 class="accent-teal">3. 還付金が戻る！</h3>
+            <p class="subtitle" style="font-size:15px;">
+              多くの人は12月の給料と一緒に<br /><strong>「還付金」</strong>が戻ってくる！
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 14: WHY OVERPAY MONTHLY -->
+    <section class="slide" data-title="毎月「多めの仮払い」の3つの理由">
+      <div class="slide-inner">
+        <div class="slide-header">
+          <span class="eyebrow orange anim d1">PART 2：還付金のカラクリ</span>
+          <h2 class="anim d2">なぜ毎月の所得税は「多めの仮払い」なの？</h2>
+        </div>
+
+        <div class="grid-3">
+          <div class="reason-card anim d3">
+            <div class="num-badge">1</div>
+            <h3>年の途中では<br /><span class="accent-blue">「年収」が確定しない</span></h3>
+            <p class="subtitle" style="font-size:15px;">
+              残業代の増減、ボーナスの金額、昇給・転職など、12月が終わるまで年収は不明
+            </p>
+          </div>
+
+          <div class="reason-card anim d4">
+            <div class="num-badge" style="background:var(--teal);">2</div>
+            <h3>個人の<span class="accent-teal">「割引（控除）」</span><br />が未反映だから</h3>
+            <p class="subtitle" style="font-size:15px;">
+              生命保険・地震保険、iDeCo、結婚・扶養家族の増減などは年末にまとめて確認
+            </p>
+          </div>
+
+          <div class="reason-card anim d5">
+            <div class="num-badge" style="background:var(--orange);">3</div>
+            <h3>国が確実に<br /><span class="accent-orange">税金を回収するため</span></h3>
+            <p class="subtitle" style="font-size:15px;">
+              年末に「追加で数万円払って」は徴収が大変 → 多くの場合、毎月少し多めに仮払い（源泉徴収）
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 15: REFUND VISUAL MECHANISM -->
+    <section class="slide" data-title="12月の精算イメージ">
+      <div class="slide-inner">
+        <div class="slide-header">
+          <span class="eyebrow teal anim d1">PART 2：還付金のカラクリ</span>
+          <h2 class="anim d2">12月の精算イメージ：払いすぎた分が戻る！</h2>
+        </div>
+
+        <div class="refund-stage">
+          <div class="bar-chart-card anim d3">
+            <div class="vbar-col">
+              <div style="font-weight:900;font-size:18px;color:var(--primary);">65,000円</div>
+              <div class="vbar-track">
+                <div class="vbar-refund-piece">+15,000</div>
+                <div class="vbar-fill bar-blue" data-h="77%" style="--target-h:77%;">50,000</div>
+              </div>
+              <div style="font-size:13px;font-weight:800;text-align:center;color:var(--text-sub);">毎月の仮払い合計</div>
+            </div>
+
+            <div style="font-size:32px;font-weight:900;color:var(--text-muted);align-self:center;">−</div>
+
+            <div class="vbar-col">
+              <div style="font-weight:900;font-size:18px;color:var(--teal);">50,000円</div>
+              <div class="vbar-track">
+                <div class="vbar-fill bar-teal" data-h="77%" style="--target-h:77%;">50,000</div>
+              </div>
+              <div style="font-size:13px;font-weight:800;text-align:center;color:var(--text-sub);">本来の正しい年税額</div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:16px;">
+            <div class="card anim-right d4" style="border:2px solid #fdba74;background:#fff7ed;">
+              <div style="font-size:14px;font-weight:800;color:var(--orange);">差額の 15,000円 は…</div>
+              <div style="font-size:clamp(22px,2.4vw,30px);font-weight:900;color:#9a3412;margin:6px 0;">
+                払いすぎ → 還付金として戻る！
+              </div>
+              <div style="font-size:13px;font-weight:600;color:var(--text-sub);">
+                ※条件によっては逆に追加徴収になることもあり
+              </div>
+            </div>
+
+            <div class="banner-callout banner-teal anim-right d5" style="flex-direction:column;align-items:flex-start;text-align:left;gap:6px;font-size:16px;">
+              <div>💡 還付金はボーナスではなく<strong>「払いすぎていた自分のお金」</strong></div>
+              <div style="font-size:14px;font-weight:700;opacity:0.9;">
+                特に4月入社の1年目は、9ヶ月分しか給料をもらっていないため戻りやすい！
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 16: OVERSEAS VS JAPAN -->
+    <section class="slide" data-title="海外の常識 vs 日本の常識">
+      <div class="slide-inner">
+        <div class="slide-header">
+          <span class="eyebrow indigo anim d1">深掘り雑学</span>
+          <h2 class="anim d2">なぜ日本は「確定申告」しなくていいの？</h2>
+        </div>
+
+        <div class="vs-wrap">
+          <div class="card anim-left d3" style="border-top:6px solid #64748b;display:flex;flex-direction:column;gap:14px;">
+            <div style="font-size:40px;">🇺🇸</div>
+            <h3>海外（アメリカなど）の常識</h3>
+            <div style="font-size:clamp(18px,1.9vw,24px);font-weight:900;color:var(--text-main);">
+              「自分の税金は、<br />自分で確定申告（Tax Return）！」
+            </div>
+            <p class="subtitle" style="font-size:15px;">
+              会社員でも春先に領収書を抱えて、自分で計算＆申告するのが当たり前
+            </p>
+          </div>
+
+          <div class="vs-badge anim-pop d4">VS</div>
+
+          <div class="card anim-right d4" style="border-top:6px solid var(--indigo);background:linear-gradient(180deg,#eef2ff 0%,#fff 100%);display:flex;flex-direction:column;gap:14px;">
+            <div style="font-size:40px;">🇯🇵</div>
+            <h3 class="accent-blue" style="color:var(--indigo);">日本の常識</h3>
+            <div style="font-size:clamp(18px,1.9vw,24px);font-weight:900;color:#312e81;">
+              「会社が社員全員の税金を<br />代わりに精算！」
+            </div>
+            <p class="subtitle" style="font-size:15px;">
+              世界的に見ると珍しい<strong>「超・おせっかいシステム」</strong><br />
+              （※似た仕組みは韓国・ドイツなど一部の国のみ）
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 17: 3 BEHIND-THE-SCENES REASONS -->
+    <section class="slide" data-title="日本の年末調整：3つの裏事情">
+      <div class="slide-inner">
+        <div class="slide-header">
+          <span class="eyebrow indigo anim d1">深掘り雑学</span>
+          <h2 class="anim d2">なぜ日本は「会社が精算」する仕組みになった？（3つの裏事情）</h2>
+        </div>
+
+        <div class="grid-3">
+          <div class="reason-card anim d3">
+            <div class="num-badge" style="background:var(--indigo);">1</div>
+            <div style="font-size:12px;font-weight:800;color:var(--indigo);">1940年〜</div>
+            <h3>戦時中の「超効率・戦費回収アイデア」</h3>
+            <p class="subtitle" style="font-size:14px;">
+              国：「1人1人に請求すると取りっぱぐれる…そうだ！<strong>会社に天引きさせよう！</strong>」
+            </p>
+          </div>
+
+          <div class="reason-card anim d4">
+            <div class="num-badge" style="background:var(--indigo);">2</div>
+            <div style="font-size:12px;font-weight:800;color:var(--indigo);">1947年 年末調整スタート</div>
+            <h3>税務署のパンク防止</h3>
+            <p class="subtitle" style="font-size:14px;">
+              何千万人もの会社員が一斉に税務署へ確定申告に来たら、職員がパンクしてしまう！
+            </p>
+          </div>
+
+          <div class="reason-card anim d5">
+            <div class="num-badge" style="background:var(--indigo);">3</div>
+            <div style="font-size:12px;font-weight:800;color:var(--indigo);">日本企業の文化</div>
+            <h3>「終身雇用」と相性抜群だった</h3>
+            <p class="subtitle" style="font-size:14px;">
+              会社が社員の家族構成や保険まで把握して面倒を見る文化にピッタリハマった
+            </p>
+          </div>
+        </div>
+
+        <div class="banner-callout banner-blue anim-pop d6" style="font-size:clamp(15px,1.5vw,19px);">
+          <span>🙏</span>
+          <span>結論：毎年12月に総務・経理が叫ぶのは、<strong>国の代わりに税務署の仕事を背負ってくれているから！</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 18: 4 ACTIONS -->
+    <section class="slide" data-title="これからできる4つのアクション">
+      <div class="slide-inner">
+        <div class="slide-header">
+          <span class="eyebrow teal anim d1">ACTION PLAN</span>
+          <h2 class="anim d2">今日からできる、4つのアクション</h2>
+        </div>
+
+        <div class="grid-2">
+          <div class="action-card anim d2">
+            <div class="action-num">1</div>
+            <div>
+              <h3>毎月「給与明細」の3つの数字を見る</h3>
+              <p class="subtitle" style="font-size:14px;margin-top:4px;">
+                「総支給額（額面）」「控除合計」「差引支給額（手取り）」＋「勤怠」を確認する癖をつける
+              </p>
+            </div>
+          </div>
+
+          <div class="action-card anim d3">
+            <div class="action-num">2</div>
+            <div>
+              <h3>年末調整の書類は「捨てずに・漏れなく・期限内に」</h3>
+              <p class="subtitle" style="font-size:14px;margin-top:4px;">
+                10〜11月に届く「控除証明書」（生命保険・地震保険・iDeCo等）を保管。出さないと還付金が戻らない！
+              </p>
+            </div>
+          </div>
+
+          <div class="action-card anim d4">
+            <div class="action-num">3</div>
+            <div>
+              <h3>「2年目6月の住民税スタート」に備える</h3>
+              <p class="subtitle" style="font-size:14px;margin-top:4px;">
+                急に手取りが減ったように感じるため、1年目のうちに貯蓄のペースを作っておく
+              </p>
+            </div>
+          </div>
+
+          <div class="action-card anim d5">
+            <div class="action-num">4</div>
+            <div>
+              <h3>余裕ができたら「お得な制度」を知る</h3>
+              <p class="subtitle" style="font-size:14px;margin-top:4px;">
+                ふるさと納税・NISA・iDeCoなど（※ふるさと納税はワンストップ特例や確定申告、iDeCoは年末調整で手続き）
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 19: CLOSING -->
+    <section class="slide theme-hero" data-title="まとめ">
+      <div class="bg-orb" style="width:420px;height:420px;background:#14b8a6;top:-100px;right:-80px;"></div>
+      <div class="bg-orb" style="width:360px;height:360px;background:#3b82f6;bottom:-120px;left:-80px;"></div>
+      <div class="slide-inner" style="max-width:960px;">
+        <span class="eyebrow glass anim d1">SUMMARY</span>
+        <h2 class="anim d2" style="font-size:clamp(28px,3.6vw,48px);">今日のまとめ</h2>
+
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div class="goal-item anim d3">
+            <div class="goal-check">✓</div>
+            <span>給与明細の「額面」と「手取り」のギャップの正体は <strong>税金＋社会保険料</strong></span>
+          </div>
+          <div class="goal-item anim d4">
+            <div class="goal-check">✓</div>
+            <span>日本の年末調整は、<strong>会社が税務署の代わりをしてくれる</strong>ユニークな仕組み</span>
+          </div>
+          <div class="goal-item anim d5">
+            <div class="goal-check">✓</div>
+            <span>還付金は<strong>払いすぎていた自分のお金</strong>。書類を漏れなく出してしっかり取り戻そう！</span>
+          </div>
+        </div>
+
+        <div class="anim d6" style="margin-top:12px;text-align:center;">
+          <div style="font-size:clamp(20px,2.2vw,28px);font-weight:900;color:#5eead4;">
+            まずは今月の給与明細を開くところから！
+          </div>
+          <div style="font-size:16px;color:#94a3b8;margin-top:8px;font-weight:700;">
+            ご清聴ありがとうございました
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Hover side navigation buttons -->
+  <button class="side-nav prev-zone" id="sidePrev" aria-label="前のスライド">‹</button>
+  <button class="side-nav next-zone" id="sideNext" aria-label="次のスライド">›</button>
+
+  <!-- Subtle keyboard hint -->
+  <div class="key-hint">← → / Space：移動　G：一覧　F：全画面</div>
+
+  <!-- Bottom controls -->
+  <nav class="controls" aria-label="スライド操作">
+    <button class="ctrl-btn" id="btnPrev" title="前のスライド (←)">‹</button>
+    <span class="slide-counter" id="slideCounter" title="スライド一覧を開く (G)">1 / 19</span>
+    <button class="ctrl-btn" id="btnNext" title="次のスライド (→ / Space)">›</button>
+    <button class="ctrl-btn" id="btnOverview" title="スライド一覧 (G)" style="font-size:14px;">⊞</button>
+    <button class="ctrl-btn" id="btnFullscreen" title="全画面切替 (F)" style="font-size:14px;">⛶</button>
+  </nav>
+
+  <!-- Overview modal -->
+  <div class="overview-modal" id="overviewModal">
+    <div class="overview-header">
+      <h3 style="color:#fff;">スライド一覧（クリックで移動）</h3>
+      <button class="ctrl-btn" id="btnCloseOverview" style="width:40px;height:40px;font-size:22px;background:rgba(255,255,255,0.12);">×</button>
+    </div>
+    <div class="overview-grid" id="overviewGrid"></div>
+  </div>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const total = slides.length;
+      let current = 0;
+
+      const progressBar = document.getElementById('progressBar');
+      const counter = document.getElementById('slideCounter');
+      const btnPrev = document.getElementById('btnPrev');
+      const btnNext = document.getElementById('btnNext');
+      const sidePrev = document.getElementById('sidePrev');
+      const sideNext = document.getElementById('sideNext');
+      const btnOverview = document.getElementById('btnOverview');
+      const btnCloseOverview = document.getElementById('btnCloseOverview');
+      const btnFullscreen = document.getElementById('btnFullscreen');
+      const overviewModal = document.getElementById('overviewModal');
+      const overviewGrid = document.getElementById('overviewGrid');
+
+      function animateDonuts(slide) {
+        const rings = slide.querySelectorAll('.donut-ring');
+        rings.forEach((ring) => {
+          ring.style.strokeDasharray = '0 516';
+          void ring.getBoundingClientRect();
+          setTimeout(() => {
+            ring.style.strokeDasharray = ring.dataset.dash;
+          }, 80);
+        });
+      }
+
+      function animateCountUps(slide) {
+        const els = slide.querySelectorAll('.count-up');
+        els.forEach((el) => {
+          const target = Number(el.dataset.target);
+          const duration = 900;
+          const start = performance.now();
+          function step(now) {
+            const p = Math.min(1, (now - start) / duration);
+            const eased = 1 - Math.pow(1 - p, 3);
+            el.textContent = Math.round(target * eased).toLocaleString('ja-JP');
+            if (p < 1) requestAnimationFrame(step);
+          }
+          requestAnimationFrame(step);
+        });
+      }
+
+      function goTo(index) {
+        if (index < 0 || index >= total) return;
+        current = index;
+
+        slides.forEach((s, i) => {
+          s.classList.remove('active', 'prev');
+          if (i < current) s.classList.add('prev');
+          if (i === current) s.classList.add('active');
+        });
+
+        const activeSlide = slides[current];
+        animateDonuts(activeSlide);
+        animateCountUps(activeSlide);
+
+        const pct = ((current + 1) / total) * 100;
+        progressBar.style.width = pct + '%';
+        counter.textContent = `${current + 1} / ${total}`;
+
+        btnPrev.disabled = current === 0;
+        btnNext.disabled = current === total - 1;
+        sidePrev.style.display = current === 0 ? 'none' : 'flex';
+        sideNext.style.display = current === total - 1 ? 'none' : 'flex';
+
+        history.replaceState(null, '', `#${current + 1}`);
+        updateOverviewHighlight();
+      }
+
+      function next() { goTo(current + 1); }
+      function prev() { goTo(current - 1); }
+
+      function toggleOverview(force) {
+        const isOpen = typeof force === 'boolean' ? force : !overviewModal.classList.contains('open');
+        overviewModal.classList.toggle('open', isOpen);
+      }
+
+      function buildOverview() {
+        overviewGrid.innerHTML = '';
+        slides.forEach((s, i) => {
+          const card = document.createElement('button');
+          card.className = 'ov-card';
+          card.innerHTML = `<div class="ov-num">SLIDE ${i + 1}</div><div class="ov-title">${s.dataset.title || ''}</div>`;
+          card.addEventListener('click', () => {
+            goTo(i);
+            toggleOverview(false);
+          });
+          overviewGrid.appendChild(card);
+        });
+      }
+
+      function updateOverviewHighlight() {
+        const cards = overviewGrid.querySelectorAll('.ov-card');
+        cards.forEach((c, i) => c.classList.toggle('current', i === current));
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.();
+        } else {
+          document.exitFullscreen?.();
+        }
+      }
+
+      btnPrev.addEventListener('click', prev);
+      btnNext.addEventListener('click', next);
+      sidePrev.addEventListener('click', prev);
+      sideNext.addEventListener('click', next);
+      counter.addEventListener('click', () => toggleOverview());
+      btnOverview.addEventListener('click', () => toggleOverview());
+      btnCloseOverview.addEventListener('click', () => toggleOverview(false));
+      btnFullscreen.addEventListener('click', toggleFullscreen);
+
+      document.addEventListener('keydown', (e) => {
+        if (overviewModal.classList.contains('open')) {
+          if (e.key === 'Escape' || e.key.toLowerCase() === 'g' || e.key.toLowerCase() === 'o') {
+            toggleOverview(false);
+          }
+          return;
+        }
+        switch (e.key) {
+          case 'ArrowRight':
+          case 'ArrowDown':
+          case 'PageDown':
+          case ' ':
+          case 'Enter':
+            e.preventDefault();
+            next();
+            break;
+          case 'ArrowLeft':
+          case 'ArrowUp':
+          case 'PageUp':
+            e.preventDefault();
+            prev();
+            break;
+          case 'Home':
+            e.preventDefault();
+            goTo(0);
+            break;
+          case 'End':
+            e.preventDefault();
+            goTo(total - 1);
+            break;
+          case 'g':
+          case 'G':
+          case 'o':
+          case 'O':
+            e.preventDefault();
+            toggleOverview(true);
+            break;
+          case 'f':
+          case 'F':
+            e.preventDefault();
+            toggleFullscreen();
+            break;
+        }
+      });
+
+      // Touch swipe support
+      let touchStartX = 0;
+      document.addEventListener('touchstart', (e) => {
+        touchStartX = e.changedTouches[0].screenX;
+      }, { passive: true });
+      document.addEventListener('touchend', (e) => {
+        const dx = e.changedTouches[0].screenX - touchStartX;
+        if (Math.abs(dx) > 50) {
+          if (dx < 0) next();
+          else prev();
+        }
+      }, { passive: true });
+
+      buildOverview();
+      const hashNum = parseInt(location.hash.replace('#', ''), 10);
+      if (hashNum >= 1 && hashNum <= total) {
+        goTo(hashNum - 1);
+      } else {
+        goTo(0);
+      }
+    })();
+  </script>
+</body>
+</html>
